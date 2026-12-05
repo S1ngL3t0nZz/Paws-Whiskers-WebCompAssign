@@ -27,11 +27,24 @@ while ($row = $petRes->fetch_assoc()) {
 }
 $petStmt->close();
 
+function getServiceCategory(string $name): string
+{
+    $lower = strtolower($name);
+    if (str_contains($lower, 'cat') || str_contains($lower, 'feline')) {
+        return 'Cat';
+    }
+    if (str_contains($lower, 'rabbit') || str_contains($lower, 'bunny') || str_contains($lower, 'lop') || str_contains($lower, 'angora')) {
+        return 'Rabbit';
+    }
+    return 'Dog';
+}
+
 $services = [];
 $servicesById = [];
 $svcRes = $conn->query('SELECT ServiceID, ServiceName, ServiceTier, BasePrice FROM services WHERE ActiveStatus = 1 ORDER BY ServiceID ASC');
 if ($svcRes) {
     while ($row = $svcRes->fetch_assoc()) {
+        $row['Category'] = getServiceCategory($row['ServiceName']);
         $services[] = $row;
         $servicesById[(int)$row['ServiceID']] = $row;
         if ($preselectedServiceId === 0 && $calcPkg !== '' && stripos($row['ServiceName'], $calcPkg) !== false) {
@@ -86,8 +99,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $petSize = $_POST['pet_size'] ?? 'Small';
     $coatCondition = $_POST['coat_condition'] ?? 'Healthy';
 
-    $ownedPetIds = array_column($pets, 'PetID');
-    $validPetIds = array_values(array_unique(array_filter($selectedPetIds, fn($id) => in_array($id, $ownedPetIds, true))));
+    $petsById = [];
+    foreach ($pets as $p) {
+        $petsById[(int)$p['PetID']] = $p;
+    }
+    $validPetIds = array_values(array_unique(array_filter($selectedPetIds, fn($id) => isset($petsById[$id]))));
     $validServiceIds = array_values(array_unique(array_filter($selectedServiceIds, fn($id) => isset($servicesById[$id]))));
 
     if (empty($validPetIds)) {
@@ -95,6 +111,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     if (empty($validServiceIds)) {
         $errors[] = 'Please select at least one grooming service.';
+    }
+    if (!empty($validPetIds) && !empty($validServiceIds)) {
+        $selectedSpecies = array_unique(array_map(fn($id) => $petsById[$id]['AnimalType'], $validPetIds));
+        $serviceSpecies = array_unique(array_map(fn($id) => $servicesById[$id]['Category'], $validServiceIds));
+        foreach ($selectedSpecies as $sp) {
+            if (!in_array($sp, $serviceSpecies, true)) {
+                $errors[] = "You selected a {$sp}, so please choose at least one {$sp} service.";
+            }
+        }
     }
     if (!in_array($groomer, $groomers, true)) {
         $errors[] = 'Please select a valid groomer.';
@@ -126,9 +151,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         );
 
         foreach ($validPetIds as $pId) {
-            foreach ($validServiceIds as $idx => $sId) {
+            $petType = $petsById[$pId]['AnimalType'];
+            $matchingServices = array_values(array_filter($validServiceIds, fn($sId) => $servicesById[$sId]['Category'] === $petType));
+            foreach ($matchingServices as $idx => $sId) {
                 $base = (float)$servicesById[$sId]['BasePrice'];
-                // Apply size/coat surcharge once per pet (on its first selected service)
+                // Apply size/coat surcharge once per pet (on its first matching service)
                 $rowSubtotal = $base + ($idx === 0 ? $extraPerPet : 0.0);
                 $rowPrice = round($rowSubtotal * $discountMultiplier, 2);
 
@@ -215,7 +242,7 @@ require_once __DIR__ . '/includes/header.php';
                 <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(210px, 1fr)); gap:0.65rem; margin-top:0.35rem;">
                   <?php foreach ($pets as $idx => $pet): ?>
                     <label style="display:flex; align-items:center; gap:0.5rem; padding:0.65rem 0.85rem; border:1px solid var(--border); border-radius:8px; background:#fff; cursor:pointer; font-weight:600;">
-                      <input type="checkbox" name="pet_ids[]" class="pet-checkbox" value="<?= (int)$pet['PetID'] ?>" <?= $idx === 0 ? 'checked' : '' ?> />
+                      <input type="checkbox" name="pet_ids[]" class="pet-checkbox" data-pet-type="<?= htmlspecialchars($pet['AnimalType']) ?>" value="<?= (int)$pet['PetID'] ?>" <?= $idx === 0 ? 'checked' : '' ?> />
                       <span><?= htmlspecialchars($pet['PetName']) ?> (<?= htmlspecialchars($pet['AnimalType']) ?>)</span>
                     </label>
                   <?php endforeach; ?>
@@ -224,15 +251,15 @@ require_once __DIR__ . '/includes/header.php';
 
               <!-- 2. Multi-Service Checkboxes -->
               <div class="form-group full">
-                <label>2. Select Grooming Service(s) * <small style="color:var(--text-muted); font-weight:500;">(Choose one or more services)</small></label>
-                <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(250px, 1fr)); gap:0.65rem; margin-top:0.35rem;">
+                <label>2. Select Grooming Service(s) * <small id="speciesFilterHint" style="color:var(--text-muted); font-weight:500;">(Filtered by your selected pet species)</small></label>
+                <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(250px, 1fr)); gap:0.65rem; margin-top:0.35rem;" id="serviceListGrid">
                   <?php foreach ($services as $svc): ?>
                     <?php $isChecked = ($preselectedServiceId === (int)$svc['ServiceID']); ?>
-                    <label style="display:flex; align-items:flex-start; gap:0.55rem; padding:0.7rem 0.85rem; border:1px solid var(--border); border-radius:8px; background:#fff; cursor:pointer;">
-                      <input type="checkbox" name="service_ids[]" class="service-checkbox" data-price="<?= htmlspecialchars($svc['BasePrice']) ?>" value="<?= (int)$svc['ServiceID'] ?>" <?= $isChecked ? 'checked' : '' ?> style="margin-top:0.2rem;" />
+                    <label class="service-item" data-category="<?= htmlspecialchars($svc['Category']) ?>" style="display:flex; align-items:flex-start; gap:0.55rem; padding:0.7rem 0.85rem; border:1px solid var(--border); border-radius:8px; background:#fff; cursor:pointer;">
+                      <input type="checkbox" name="service_ids[]" class="service-checkbox" data-category="<?= htmlspecialchars($svc['Category']) ?>" data-price="<?= htmlspecialchars($svc['BasePrice']) ?>" value="<?= (int)$svc['ServiceID'] ?>" <?= $isChecked ? 'checked' : '' ?> style="margin-top:0.2rem;" />
                       <span>
                         <strong><?= htmlspecialchars($svc['ServiceName']) ?></strong><br>
-                        <small style="color:var(--text-muted);"><?= htmlspecialchars($svc['ServiceTier']) ?> · RM <?= number_format((float)$svc['BasePrice'], 2) ?></small>
+                        <small style="color:var(--text-muted);"><?= htmlspecialchars($svc['Category']) ?> · <?= htmlspecialchars($svc['ServiceTier']) ?> · RM <?= number_format((float)$svc['BasePrice'], 2) ?></small>
                       </span>
                     </label>
                   <?php endforeach; ?>
@@ -310,22 +337,61 @@ require_once __DIR__ . '/includes/header.php';
   <script>
     (function () {
       const petChecks = document.querySelectorAll('.pet-checkbox');
+      const svcItems = document.querySelectorAll('.service-item');
       const svcChecks = document.querySelectorAll('.service-checkbox');
+      const speciesHint = document.getElementById('speciesFilterHint');
       const sizeSel = document.getElementById('pet_size');
       const coatSel = document.getElementById('coat_condition');
       const feeDisplay = document.getElementById('phpLiveFeeAmount');
       const discountNote = document.getElementById('liveDiscountNote');
 
-      function updateLiveTotal() {
-        const petCount = Array.from(petChecks).filter(c => c.checked).length;
-        let svcSum = 0;
-        svcChecks.forEach(c => {
-          if (c.checked) svcSum += parseFloat(c.dataset.price || '0');
+      function getSelectedSpecies() {
+        const set = new Set();
+        petChecks.forEach(c => {
+          if (c.checked && c.dataset.petType) set.add(c.dataset.petType);
         });
+        return set;
+      }
+
+      function syncSpeciesAndTotal() {
+        const selectedSpecies = getSelectedSpecies();
+
+        // Lock visible services strictly to selected pet species
+        svcItems.forEach(item => {
+          const cat = item.dataset.category;
+          const cb = item.querySelector('.service-checkbox');
+          const allowed = selectedSpecies.size > 0 && selectedSpecies.has(cat);
+          item.style.display = allowed ? 'flex' : 'none';
+          if (!allowed && cb) cb.checked = false;
+        });
+
+        if (speciesHint) {
+          if (selectedSpecies.size === 0) {
+            speciesHint.textContent = '(Select at least one pet above to see matching services)';
+          } else {
+            speciesHint.textContent = '(Showing ' + Array.from(selectedSpecies).join(' & ') + ' services — choose at least one per species)';
+          }
+        }
+
+        const checkedPets = Array.from(petChecks).filter(c => c.checked);
+        const petCount = checkedPets.length;
         const sizeExtra = sizeSel ? parseFloat(sizeSel.selectedOptions[0]?.dataset.surcharge || '0') : 0;
         const coatExtra = coatSel ? parseFloat(coatSel.selectedOptions[0]?.dataset.surcharge || '0') : 0;
 
-        let total = petCount * (svcSum + (svcSum > 0 ? (sizeExtra + coatExtra) : 0));
+        let total = 0;
+        checkedPets.forEach(petCb => {
+          const petType = petCb.dataset.petType;
+          let petSvcSum = 0;
+          svcChecks.forEach(svcCb => {
+            if (svcCb.checked && svcCb.dataset.category === petType) {
+              petSvcSum += parseFloat(svcCb.dataset.price || '0');
+            }
+          });
+          if (petSvcSum > 0) {
+            total += petSvcSum + sizeExtra + coatExtra;
+          }
+        });
+
         if (petCount >= 2 && total > 0) {
           total *= 0.90;
           if (discountNote) discountNote.textContent = `${petCount} pets selected — 10% Multi-Pet Discount applied!`;
@@ -335,26 +401,28 @@ require_once __DIR__ . '/includes/header.php';
         if (feeDisplay) feeDisplay.textContent = 'RM ' + total.toFixed(2);
       }
 
-      petChecks.forEach(c => c.addEventListener('change', updateLiveTotal));
-      svcChecks.forEach(c => c.addEventListener('change', updateLiveTotal));
-      if (sizeSel) sizeSel.addEventListener('change', updateLiveTotal);
-      if (coatSel) coatSel.addEventListener('change', updateLiveTotal);
-      updateLiveTotal();
+      petChecks.forEach(c => c.addEventListener('change', syncSpeciesAndTotal));
+      svcChecks.forEach(c => c.addEventListener('change', syncSpeciesAndTotal));
+      if (sizeSel) sizeSel.addEventListener('change', syncSpeciesAndTotal);
+      if (coatSel) coatSel.addEventListener('change', syncSpeciesAndTotal);
+      syncSpeciesAndTotal();
 
       const form = document.getElementById('phpBookingForm');
       if (form) {
         form.addEventListener('submit', function (e) {
-          const petCount = Array.from(petChecks).filter(c => c.checked).length;
-          const svcCount = Array.from(svcChecks).filter(c => c.checked).length;
-          if (petCount === 0) {
+          const selectedSpecies = getSelectedSpecies();
+          if (selectedSpecies.size === 0) {
             e.preventDefault();
             alert('Please select at least one pet.');
             return;
           }
-          if (svcCount === 0) {
-            e.preventDefault();
-            alert('Please select at least one grooming service.');
-            return;
+          for (const sp of selectedSpecies) {
+            const hasSvc = Array.from(svcChecks).some(c => c.checked && c.dataset.category === sp);
+            if (!hasSvc) {
+              e.preventDefault();
+              alert(`You selected a ${sp}, so please choose at least one ${sp} service.`);
+              return;
+            }
           }
           const dateVal = document.getElementById('booking_date').value;
           const today = new Date().toISOString().split('T')[0];
