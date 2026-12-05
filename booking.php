@@ -64,11 +64,13 @@ $services = [];
 $servicesById = [];
 $preselectedPackageId = 0;
 
+$basePackageNames = ['Bronze Essential', 'Silver Deluxe', 'Gold Royal'];
+
 $svcRes = $conn->query('SELECT ServiceID, ServiceName, ServiceTier, BasePrice FROM services WHERE ActiveStatus = 1 ORDER BY ServiceID ASC');
 if ($svcRes) {
     while ($row = $svcRes->fetch_assoc()) {
         $sId = (int)$row['ServiceID'];
-        if (stripos($row['ServiceName'], 'Package') !== false) {
+        if (in_array($row['ServiceName'], $basePackageNames, true)) {
             $packages[] = $row;
             $packagesById[$sId] = $row;
             if ($calcPkg !== '' && (stripos($calcPkg, $row['ServiceTier']) !== false || stripos($row['ServiceName'], $calcPkg) !== false)) {
@@ -86,11 +88,11 @@ if ($svcRes) {
 }
 
 $addonsCatalog = [
-    'Micro-Bubble Ozone Detox' => ['label' => '🫧 Micro-Bubble Ozone Skin Detox', 'price' => 35.00],
-    'Ultrasonic Dental Scaling' => ['label' => '🦷 Ultrasonic Emmi-Pet Plaque Scaling', 'price' => 45.00],
-    'Dead Sea Mineral Mud Mask' => ['label' => '🌿 Dead Sea Mineral De-Shedding Mud Mask', 'price' => 40.00],
-    'Organic Shea Paw Balm' => ['label' => '🐾 Organic Shea Butter Paw & Nose Therapy', 'price' => 20.00],
-    'Gentle Dematting Extension' => ['label' => '✂️ Gentle Dematting Extension (+30m)', 'price' => 30.00],
+    'Micro-Bubble Ozone Detox' => ['label' => '🫧 Micro-Bubble Ozone Detox', 'price' => 35.00],
+    'Ultrasonic Dental Scaling' => ['label' => '🦷 Ultrasonic Dental Scaling', 'price' => 45.00],
+    'Dead Sea Mineral Mud Mask' => ['label' => '🌿 Dead Sea Mineral Mud Mask', 'price' => 40.00],
+    'Organic Shea Paw Balm' => ['label' => '🐾 Organic Shea Paw Balm', 'price' => 20.00],
+    'Gentle Dematting Extension' => ['label' => '✂️ Gentle Dematting Extension', 'price' => 30.00],
 ];
 
 $groomers = [

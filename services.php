@@ -134,7 +134,7 @@ $fallbackImages = [
 $speciesCounters = ['Dog' => 0, 'Cat' => 0, 'Rabbit' => 0];
 
 $services = [];
-$result = $conn->query("SELECT ServiceID, ServiceName, ServiceTier, FullDescription, BasePrice FROM services WHERE ActiveStatus = 1 AND ServiceName NOT LIKE '%Package%' ORDER BY ServiceID ASC");
+$result = $conn->query("SELECT ServiceID, ServiceName, ServiceTier, FullDescription, BasePrice FROM services WHERE ActiveStatus = 1 AND ServiceName NOT IN ('Bronze Essential', 'Silver Deluxe', 'Gold Royal') ORDER BY ServiceID ASC");
 if ($result) {
     while ($row = $result->fetch_assoc()) {
         $name = $row['ServiceName'];

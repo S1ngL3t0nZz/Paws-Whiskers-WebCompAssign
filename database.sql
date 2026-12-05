@@ -74,6 +74,6 @@ INSERT INTO services (ServiceName, ServiceTier, FullDescription, BasePrice, Acti
 ('Ultrasonic Emmi-Pet Dental Hygiene', 'Silver', 'Motionless, vibration-free ultrasound tooth cleaning that softens plaque and neutralizes gum bacteria for fresher breath.', 85.00, 1),
 ('Double-Coat De-Shedding Mud Treatment', 'Gold', 'Ideal for Huskies, Corgis, and Golden Retrievers. Releases up to 85% of trapped dead undercoat using argan oil conditioning.', 130.00, 1),
 ('Feline Claw Spa & Soft Paws Application', 'Bronze', 'Precision nail trim, paw pad fur neatening, organic shea butter massage, and optional vinyl nail cap fitting.', 55.00, 1),
-('Bronze Essential Package', 'Bronze', '2x Botanical Cleansing Wash & Blowout, Nail Clipping & Filing, Hygienic Trim, Mint Breath Freshener.', 75.00, 1),
-('Silver Deluxe Package', 'Silver', '3x Deep Coat Conditioning Wash, Nail Clipping & Paw Buffing, Full Breed Scissor Trim, Ultrasonic Plaque Softening.', 125.00, 1),
-('Gold Royal Package', 'Gold', 'Ozone Microbubble Hydro-Spa, Medicated Coat Mask, Full Show-Standard Styling, Full Dental + Ear Treatment.', 175.00, 1);
+('Bronze Essential', 'Bronze', '2x Botanical Cleansing Wash & Blowout, Nail Clipping & Filing, Hygienic Trim, Mint Breath Freshener.', 75.00, 1),
+('Silver Deluxe', 'Silver', '3x Deep Coat Conditioning Wash, Nail Clipping & Paw Buffing, Full Breed Scissor Trim, Ultrasonic Plaque Softening.', 125.00, 1),
+('Gold Royal', 'Gold', 'Ozone Microbubble Hydro-Spa, Medicated Coat Mask, Full Show-Standard Styling, Full Dental + Ear Treatment.', 175.00, 1);
