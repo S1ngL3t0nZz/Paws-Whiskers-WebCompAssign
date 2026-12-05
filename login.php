@@ -26,7 +26,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $_SESSION['full_name'] = $user['FullName'];
                 $_SESSION['system_role'] = $user['SystemRole'];
 
-                header('Location: ' . ($user['SystemRole'] === 'Admin' ? 'admin.php' : 'dashboard.php'));
+                if ($user['SystemRole'] === 'Admin') {
+                    unset($_SESSION['redirect_after_login']);
+                    header('Location: admin.php');
+                } else {
+                    $target = $_SESSION['redirect_after_login'] ?? 'dashboard.php';
+                    unset($_SESSION['redirect_after_login']);
+                    header('Location: ' . $target);
+                }
                 exit;
             }
         }

@@ -53,7 +53,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $_SESSION['user_id'] = $insertStmt->insert_id;
                 $_SESSION['full_name'] = $fullName;
                 $_SESSION['system_role'] = $role;
-                header('Location: dashboard.php');
+                $target = $_SESSION['redirect_after_login'] ?? 'dashboard.php';
+                unset($_SESSION['redirect_after_login']);
+                header('Location: ' . $target);
                 exit;
             } else {
                 $errors[] = 'Registration failed. Please try again.';

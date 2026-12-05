@@ -20,6 +20,9 @@ function isAdmin(): bool
 function requireLogin(): void
 {
     if (!isLoggedIn()) {
+        if (!empty($_SERVER['REQUEST_URI'])) {
+            $_SESSION['redirect_after_login'] = $_SERVER['REQUEST_URI'];
+        }
         header('Location: login.php');
         exit;
     }
