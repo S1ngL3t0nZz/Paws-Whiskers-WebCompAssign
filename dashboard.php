@@ -23,16 +23,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_pet'])) {
     $animalType = $_POST['animal_type'] ?? '';
     $breed = trim($_POST['breed'] ?? '');
     $age = trim($_POST['age'] ?? '');
-    $notes = trim($_POST['medical_notes'] ?? '');
+    $petWeight = $_POST['pet_weight'] ?? 'Small';
+    $coatCondition = $_POST['coat_condition'] ?? 'Healthy';
 
     $allowedTypes = ['Dog', 'Cat', 'Rabbit'];
+    $allowedWeights = ['Small', 'Medium', 'Large', 'Giant'];
+    $allowedCoats = ['Healthy', 'Mild Tangling', 'Severe Matting', 'Sensitive Skin'];
+
     if ($petName === '' || !in_array($animalType, $allowedTypes, true) || $breed === '' || $age === '') {
         $petError = 'Please fill in all required pet details.';
     } else {
+        if (!in_array($petWeight, $allowedWeights, true)) $petWeight = 'Small';
+        if (!in_array($coatCondition, $allowedCoats, true)) $coatCondition = 'Healthy';
+        $emptyNotes = '';
+
         $stmt = $conn->prepare(
-            'INSERT INTO pets (UserID, PetName, AnimalType, Breed, Age, SpecialMedicalNotes) VALUES (?, ?, ?, ?, ?, ?)'
+            'INSERT INTO pets (UserID, PetName, AnimalType, Breed, Age, PetWeight, CoatCondition, SpecialMedicalNotes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
         );
-        $stmt->bind_param('isssss', $userId, $petName, $animalType, $breed, $age, $notes);
+        $stmt->bind_param('isssssss', $userId, $petName, $animalType, $breed, $age, $petWeight, $coatCondition, $emptyNotes);
         if ($stmt->execute()) {
             $petSuccess = 'Pet profile added successfully!';
         } else {
@@ -43,7 +51,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add_pet'])) {
 }
 
 $pets = [];
-$petStmt = $conn->prepare('SELECT PetID, PetName, AnimalType, Breed, Age, SpecialMedicalNotes FROM pets WHERE UserID = ? ORDER BY PetID DESC');
+$petStmt = $conn->prepare('SELECT PetID, PetName, AnimalType, Breed, Age, PetWeight, CoatCondition FROM pets WHERE UserID = ? ORDER BY PetID DESC');
 $petStmt->bind_param('i', $userId);
 $petStmt->execute();
 $petResult = $petStmt->get_result();
@@ -116,9 +124,23 @@ require_once __DIR__ . '/includes/header.php';
               <label for="age">Age (e.g., 2 years, 6 months) *</label>
               <input type="text" id="age" name="age" class="form-control" required />
             </div>
+            <div class="form-group" style="margin-bottom:0.85rem;">
+              <label for="pet_weight">Pet Weight / Size *</label>
+              <select id="pet_weight" name="pet_weight" class="form-control" required>
+                <option value="Small">Small (Under 5 kg) — +RM 0</option>
+                <option value="Medium">Medium (5 – 15 kg) — +RM 20</option>
+                <option value="Large">Large (15 – 30 kg) — +RM 45</option>
+                <option value="Giant">Giant (Over 30 kg) — +RM 70</option>
+              </select>
+            </div>
             <div class="form-group" style="margin-bottom:1rem;">
-              <label for="medical_notes">Special Medical Notes / Allergies</label>
-              <textarea id="medical_notes" name="medical_notes" class="form-control" rows="2"></textarea>
+              <label for="coat_condition">Coat Health Condition *</label>
+              <select id="coat_condition" name="coat_condition" class="form-control" required>
+                <option value="Healthy">Healthy &amp; Well-Maintained — +RM 0</option>
+                <option value="Mild Tangling">Mild Tangling / Heavy Shedding — +RM 25</option>
+                <option value="Severe Matting">Severe Matting / Intensive Dematting — +RM 55</option>
+                <option value="Sensitive Skin">Sensitive Skin / Medicated Care — +RM 35</option>
+              </select>
             </div>
             <button type="submit" class="btn btn-primary" style="width:100%;">Save Pet Profile</button>
           </form>
@@ -137,6 +159,8 @@ require_once __DIR__ . '/includes/header.php';
                     <th>Type</th>
                     <th>Breed</th>
                     <th>Age</th>
+                    <th>Weight</th>
+                    <th>Condition</th>
                     <th>Action</th>
                   </tr>
                 </thead>
@@ -147,6 +171,8 @@ require_once __DIR__ . '/includes/header.php';
                       <td><?= htmlspecialchars($pet['AnimalType']) ?></td>
                       <td><?= htmlspecialchars($pet['Breed']) ?></td>
                       <td><?= htmlspecialchars($pet['Age']) ?></td>
+                      <td><?= htmlspecialchars($pet['PetWeight']) ?></td>
+                      <td><?= htmlspecialchars($pet['CoatCondition']) ?></td>
                       <td>
                         <form method="POST" action="dashboard.php" onsubmit="return confirm('Remove this pet profile?');" style="display:inline;">
                           <input type="hidden" name="delete_pet" value="1">

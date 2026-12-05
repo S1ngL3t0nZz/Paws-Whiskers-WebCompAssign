@@ -22,6 +22,8 @@ CREATE TABLE IF NOT EXISTS pets (
     AnimalType ENUM('Dog', 'Cat', 'Rabbit') NOT NULL,
     Breed VARCHAR(100) NOT NULL,
     Age VARCHAR(50) NOT NULL,
+    PetWeight ENUM('Small', 'Medium', 'Large', 'Giant') NOT NULL DEFAULT 'Small',
+    CoatCondition ENUM('Healthy', 'Mild Tangling', 'Severe Matting', 'Sensitive Skin') NOT NULL DEFAULT 'Healthy',
     SpecialMedicalNotes TEXT NULL,
     CONSTRAINT fk_pets_user FOREIGN KEY (UserID) REFERENCES users(UserID) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
