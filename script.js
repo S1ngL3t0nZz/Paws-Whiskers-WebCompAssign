@@ -69,7 +69,7 @@ const petServicesData = [
     title: "Holland Lop Herbal Lavender Dry-Spa",
     price: 75,
     category: "Rabbit",
-    image: "https://images.unsplash.com/photo-1591382696684-38c427c7547a?auto=format&fit=crop&w=700&q=80",
+    image: "assets/images/holland-lop-rabbit.jpg",
     description: "100% waterless calming chamomile & lavender dry foam cleanse, delicate scent-gland check, sanitary trim, and organic paw balm massage for sensitive bunnies."
   },
   {
@@ -258,7 +258,32 @@ let scrollObserver = null;
 /* ==========================================================================
    INITIALIZATION & PAGE-SPECIFIC MODULES
    ========================================================================== */
+function initSessionHeaderSync() {
+  const authContainer = document.querySelector(".promo-auth-links");
+  if (!authContainer) return;
+
+  fetch("api/session.php", { credentials: "same-origin", cache: "no-store" })
+    .then((res) => (res.ok ? res.json() : null))
+    .then((data) => {
+      if (!data || !data.loggedIn) return;
+
+      if (data.isAdmin) {
+        authContainer.innerHTML =
+          '<a href="admin.php">Admin Dashboard</a>' +
+          '<a href="logout.php" class="promo-signup">Logout</a>';
+      } else {
+        authContainer.innerHTML =
+          '<a href="dashboard.php">My Dashboard</a>' +
+          '<a href="logout.php" class="promo-signup">Logout</a>';
+      }
+    })
+    .catch(() => {
+      // Ignore if opened outside PHP server
+    });
+}
+
 function initAll() {
+  initSessionHeaderSync();
   initScrollEffects();
   initPetRain();
   initScrollReveal();
@@ -515,7 +540,7 @@ function initHomepage() {
           </div>
           <h3 class="card-title">${pkg.name}</h3>
           <p class="card-desc">${pkg.description}</p>
-          <a href="booking.html?pkg=${encodeURIComponent(pkg.name)}&pet=${encodeURIComponent(pkg.petType === 'Cat' ? 'Cat' : 'Dog')}" class="btn btn-primary">Book Flagship Spa</a>
+          <a href="booking.php?pkg=${encodeURIComponent(pkg.name)}&pet=${encodeURIComponent(pkg.petType === 'Cat' ? 'Cat' : 'Dog')}" class="btn btn-primary">Book Flagship Spa</a>
         </div>
       </article>
     `
@@ -594,7 +619,7 @@ function initServicesPage() {
             </div>
             <h3 class="card-title">${srv.title}</h3>
             <p class="card-desc">${srv.description}</p>
-            <a href="booking.html?pkg=${encodeURIComponent(srv.title)}&pet=${encodeURIComponent(srv.category)}" class="btn btn-outline">Select Service</a>
+            <a href="booking.php?pkg=${encodeURIComponent(srv.title)}&pet=${encodeURIComponent(srv.category)}" class="btn btn-outline">Select Service</a>
           </div>
         </article>
       `;
@@ -753,7 +778,7 @@ function initPackagesAndCalculator() {
       }
       const addonsParam = addonsList.join(" + ");
       const cleanSize = sizeLabel.split(" (")[0].replace(/^[^a-zA-Z0-9]+/, "").trim();
-      bookCalculatedBtn.href = `booking.html?pkg=${encodeURIComponent(
+      bookCalculatedBtn.href = `booking.php?pkg=${encodeURIComponent(
         basePkgName
       )}&est=${encodeURIComponent(finalTotal.toFixed(2))}&size=${encodeURIComponent(
         cleanSize
@@ -790,7 +815,7 @@ function initGroomersPage() {
         <p class="card-desc"><strong>Specialty:</strong> ${g.specialty}</p>
         <div class="groomer-card-actions">
           <button type="button" class="btn btn-outline groomer-btn-bio">View Bio</button>
-          <a href="booking.html?groomer=${encodeURIComponent(g.name)}&pet=${encodeURIComponent(g.id === 'grm-2' ? 'Cat' : 'Dog')}" class="btn btn-primary groomer-btn-book" onclick="event.stopPropagation();">
+          <a href="booking.php?groomer=${encodeURIComponent(g.name)}&pet=${encodeURIComponent(g.id === 'grm-2' ? 'Cat' : 'Dog')}" class="btn btn-primary groomer-btn-book" onclick="event.stopPropagation();">
             <span>Book Stylist</span>
             <span class="arrow-glyph">➔</span>
           </a>
@@ -831,7 +856,7 @@ function initGroomersPage() {
         </ul>
       </div>
       <div style="display:flex; justify-content:flex-end; gap:0.75rem;">
-        <a href="booking.html?groomer=${encodeURIComponent(g.name)}&pet=${encodeURIComponent(g.id === 'grm-2' ? 'Cat' : 'Dog')}" class="btn btn-primary">Book with ${g.name.split(" ")[0]} ➔</a>
+        <a href="booking.php?groomer=${encodeURIComponent(g.name)}&pet=${encodeURIComponent(g.id === 'grm-2' ? 'Cat' : 'Dog')}" class="btn btn-primary">Book with ${g.name.split(" ")[0]} ➔</a>
       </div>
     `;
 

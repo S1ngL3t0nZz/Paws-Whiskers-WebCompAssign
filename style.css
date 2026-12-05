@@ -336,6 +336,32 @@ img {
   font-family: 'Plus Jakarta Sans', sans-serif;
 }
 
+.promo-auth-links {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-shrink: 0;
+}
+.promo-auth-links a {
+  color: #f8fafc;
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 0.82rem;
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  transition: background 0.2s;
+}
+.promo-auth-links a:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+.promo-auth-links a.promo-signup {
+  background: var(--accent);
+  color: #fff;
+}
+.promo-auth-links a.promo-signup:hover {
+  background: #c96347;
+}
+
 .nav-links {
   display: flex;
   align-items: center;
@@ -351,6 +377,7 @@ img {
   color: var(--text-muted);
   transition: var(--transition);
   position: relative;
+  white-space: nowrap;
 }
 
 .nav-links a:hover,
