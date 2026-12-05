@@ -705,13 +705,29 @@ function initPackagesAndCalculator() {
 
     const petCount = Math.max(1, Math.min(5, parseInt(petCountInput.value, 10) || 1));
 
+    const isGoldTier = tierName.toLowerCase().includes("gold");
     let addonsTotal = 0;
     const selectedAddons = [];
     addonCheckboxes.forEach((cb) => {
-      if (cb.checked) {
-        const price = parseFloat(cb.dataset.price);
-        addonsTotal += price;
-        selectedAddons.push({ name: cb.dataset.name, price });
+      const label = cb.closest(".Addon-check");
+      if (isGoldTier) {
+        cb.checked = false;
+        cb.disabled = true;
+        if (label) {
+          label.style.opacity = "0.5";
+          label.title = "Already included in Gold Royal flagship tier";
+        }
+      } else {
+        cb.disabled = false;
+        if (label) {
+          label.style.opacity = "1";
+          label.title = "";
+        }
+        if (cb.checked) {
+          const price = parseFloat(cb.dataset.price);
+          addonsTotal += price;
+          selectedAddons.push({ name: cb.dataset.name, price });
+        }
       }
     });
 

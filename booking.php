@@ -121,9 +121,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $hasPackage = $selectedPackageId > 0 && isset($packagesById[$selectedPackageId]);
     $validServiceIds = array_values(array_unique(array_filter($selectedServiceIds, fn($id) => isset($servicesById[$id]))));
     $addonsTotalPerPet = 0.00;
-    foreach ($selectedAddons as $addonName) {
-        if (isset($addonsCatalog[$addonName])) {
-            $addonsTotalPerPet += $addonsCatalog[$addonName]['price'];
+    $isGoldPkg = $hasPackage && ($packagesById[$selectedPackageId]['ServiceTier'] === 'Gold');
+    if (!$isGoldPkg) {
+        foreach ($selectedAddons as $addonName) {
+            if (isset($addonsCatalog[$addonName])) {
+                $addonsTotalPerPet += $addonsCatalog[$addonName]['price'];
+            }
         }
     }
 
@@ -296,6 +299,7 @@ require_once __DIR__ . '/includes/header.php';
                   <?php foreach ($packages as $pkg): ?>
                     <option value="<?= (int)$pkg['ServiceID'] ?>"
                             data-price="<?= htmlspecialchars($pkg['BasePrice']) ?>"
+                            data-tier="<?= htmlspecialchars($pkg['ServiceTier']) ?>"
                             <?= $preselectedPackageId === (int)$pkg['ServiceID'] ? 'selected' : '' ?>>
                       <?= htmlspecialchars($pkg['ServiceName']) ?> (<?= htmlspecialchars($pkg['ServiceTier']) ?>) — RM <?= number_format((float)$pkg['BasePrice'], 2) ?>
                     </option>
@@ -321,9 +325,12 @@ require_once __DIR__ . '/includes/header.php';
               </div>
 
               <!-- 4. Customized Spa & Medical Add-On Treatments -->
-              <div class="form-group full">
+              <div class="form-group full" id="addonsSection">
                 <label>4. Customized Spa &amp; Medical Add-On Treatments <small style="color:var(--text-muted); font-weight:500;">(Optional — applied per selected pet)</small></label>
-                <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(250px, 1fr)); gap:0.65rem; margin-top:0.35rem;">
+                <div id="goldIncludedNote" style="display:none; background:#fff3cd; color:#856404; padding:0.75rem 1rem; border-radius:8px; margin-top:0.35rem; font-weight:600;">
+                  ✨ Gold Royal Package is our all-inclusive flagship tier — spa &amp; medical add-ons are already included!
+                </div>
+                <div id="addonsGrid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(250px, 1fr)); gap:0.65rem; margin-top:0.35rem;">
                   <?php foreach ($addonsCatalog as $addonKey => $addon): ?>
                     <?php $isAddonChecked = ($calcAddons !== '' && stripos($calcAddons, $addonKey) !== false); ?>
                     <label style="display:flex; align-items:center; justify-content:space-between; gap:0.5rem; padding:0.65rem 0.85rem; border:1px solid var(--border); border-radius:8px; background:#fff; cursor:pointer;">
@@ -421,11 +428,27 @@ require_once __DIR__ . '/includes/header.php';
 
         const checkedPets = Array.from(petChecks).filter(c => c.checked);
         const petCount = checkedPets.length;
-        const pkgPrice = pkgSelect ? parseFloat(pkgSelect.selectedOptions[0]?.dataset.price || '0') : 0;
+        const selectedPkgOpt = pkgSelect ? pkgSelect.selectedOptions[0] : null;
+        const pkgPrice = selectedPkgOpt ? parseFloat(selectedPkgOpt.dataset.price || '0') : 0;
+        const isGoldPkg = selectedPkgOpt ? (selectedPkgOpt.dataset.tier === 'Gold') : false;
+
+        const addonsGrid = document.getElementById('addonsGrid');
+        const goldNote = document.getElementById('goldIncludedNote');
+        if (isGoldPkg) {
+          if (addonsGrid) addonsGrid.style.display = 'none';
+          if (goldNote) goldNote.style.display = 'block';
+          addonChecks.forEach(a => { a.checked = false; });
+        } else {
+          if (addonsGrid) addonsGrid.style.display = 'grid';
+          if (goldNote) goldNote.style.display = 'none';
+        }
+
         let addonsPerPet = 0;
-        addonChecks.forEach(a => {
-          if (a.checked) addonsPerPet += parseFloat(a.dataset.price || '0');
-        });
+        if (!isGoldPkg) {
+          addonChecks.forEach(a => {
+            if (a.checked) addonsPerPet += parseFloat(a.dataset.price || '0');
+          });
+        }
 
         let total = 0;
         checkedPets.forEach(petCb => {
