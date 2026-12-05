@@ -85,6 +85,14 @@ if ($svcRes) {
     }
 }
 
+$addonsCatalog = [
+    'Micro-Bubble Ozone Detox' => ['label' => '🫧 Micro-Bubble Ozone Skin Detox', 'price' => 35.00],
+    'Ultrasonic Dental Scaling' => ['label' => '🦷 Ultrasonic Emmi-Pet Plaque Scaling', 'price' => 45.00],
+    'Dead Sea Mineral Mud Mask' => ['label' => '🌿 Dead Sea Mineral De-Shedding Mud Mask', 'price' => 40.00],
+    'Organic Shea Paw Balm' => ['label' => '🐾 Organic Shea Butter Paw & Nose Therapy', 'price' => 20.00],
+    'Gentle Dematting Extension' => ['label' => '✂️ Gentle Dematting Extension (+30m)', 'price' => 30.00],
+];
+
 $groomers = [
     'Any Available Master Stylist',
     'Sofya Vance',
@@ -104,6 +112,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $selectedPetIds = array_map('intval', $_POST['pet_ids'] ?? []);
     $selectedPackageId = (int)($_POST['package_id'] ?? 0);
     $selectedServiceIds = array_map('intval', $_POST['service_ids'] ?? []);
+    $selectedAddons = $_POST['addons'] ?? [];
     $groomer = trim($_POST['groomer'] ?? '');
     $bookingDate = trim($_POST['booking_date'] ?? '');
     $bookingTime = trim($_POST['booking_time'] ?? '');
@@ -111,6 +120,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $validPetIds = array_values(array_unique(array_filter($selectedPetIds, fn($id) => isset($petsById[$id]))));
     $hasPackage = $selectedPackageId > 0 && isset($packagesById[$selectedPackageId]);
     $validServiceIds = array_values(array_unique(array_filter($selectedServiceIds, fn($id) => isset($servicesById[$id]))));
+    $addonsTotalPerPet = 0.00;
+    foreach ($selectedAddons as $addonName) {
+        if (isset($addonsCatalog[$addonName])) {
+            $addonsTotalPerPet += $addonsCatalog[$addonName]['price'];
+        }
+    }
 
     if (empty($validPetIds)) {
         $errors[] = 'Please select at least one registered pet.';
@@ -149,7 +164,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         foreach ($validPetIds as $pId) {
             $petType = $petsById[$pId]['AnimalType'];
-            $extraForThisPet = (float)$petsById[$pId]['PetExtra'];
+            $extraForThisPet = (float)$petsById[$pId]['PetExtra'] + $addonsTotalPerPet;
             $matchingServices = array_values(array_filter($validServiceIds, fn($sId) => $servicesById[$sId]['Category'] === $petType));
 
             $surchargeApplied = false;
@@ -305,9 +320,26 @@ require_once __DIR__ . '/includes/header.php';
                 </div>
               </div>
 
-              <!-- 4. Groomer -->
+              <!-- 4. Customized Spa & Medical Add-On Treatments -->
               <div class="form-group full">
-                <label for="groomer">4. Preferred Certified Groomer *</label>
+                <label>4. Customized Spa &amp; Medical Add-On Treatments <small style="color:var(--text-muted); font-weight:500;">(Optional — applied per selected pet)</small></label>
+                <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(250px, 1fr)); gap:0.65rem; margin-top:0.35rem;">
+                  <?php foreach ($addonsCatalog as $addonKey => $addon): ?>
+                    <?php $isAddonChecked = ($calcAddons !== '' && stripos($calcAddons, $addonKey) !== false); ?>
+                    <label style="display:flex; align-items:center; justify-content:space-between; gap:0.5rem; padding:0.65rem 0.85rem; border:1px solid var(--border); border-radius:8px; background:#fff; cursor:pointer;">
+                      <span style="display:flex; align-items:center; gap:0.5rem;">
+                        <input type="checkbox" name="addons[]" class="addon-checkbox" data-price="<?= htmlspecialchars($addon['price']) ?>" value="<?= htmlspecialchars($addonKey) ?>" <?= $isAddonChecked ? 'checked' : '' ?> />
+                        <span style="font-size:0.9rem; font-weight:600;"><?= htmlspecialchars($addon['label']) ?></span>
+                      </span>
+                      <strong style="color:var(--accent); font-size:0.88rem;">+RM <?= number_format($addon['price'], 0) ?></strong>
+                    </label>
+                  <?php endforeach; ?>
+                </div>
+              </div>
+
+              <!-- 5. Groomer -->
+              <div class="form-group full">
+                <label for="groomer">5. Preferred Certified Groomer *</label>
                 <select id="groomer" name="groomer" class="form-control" required>
                   <?php foreach ($groomers as $g): ?>
                     <option value="<?= htmlspecialchars($g) ?>" <?= ($calcGroomer !== '' && stripos($g, $calcGroomer) !== false) ? 'selected' : '' ?>>
@@ -317,14 +349,14 @@ require_once __DIR__ . '/includes/header.php';
                 </select>
               </div>
 
-              <!-- 5. Date & Time Slot -->
+              <!-- 6. Date & Time Slot -->
               <div class="form-group">
-                <label for="booking_date">5. Appointment Date *</label>
+                <label for="booking_date">6. Appointment Date *</label>
                 <input type="date" id="booking_date" name="booking_date" class="form-control" min="<?= date('Y-m-d') ?>" required />
               </div>
 
               <div class="form-group">
-                <label for="booking_time">6. Preferred Time Slot *</label>
+                <label for="booking_time">7. Preferred Time Slot *</label>
                 <select id="booking_time" name="booking_time" class="form-control" required>
                   <?php foreach ($timeSlots as $val => $label): ?>
                     <option value="<?= htmlspecialchars($val) ?>"><?= htmlspecialchars($label) ?></option>
@@ -355,6 +387,7 @@ require_once __DIR__ . '/includes/header.php';
       const pkgSelect = document.getElementById('package_id');
       const svcItems = document.querySelectorAll('.service-item');
       const svcChecks = document.querySelectorAll('.service-checkbox');
+      const addonChecks = document.querySelectorAll('.addon-checkbox');
       const speciesHint = document.getElementById('speciesFilterHint');
       const feeDisplay = document.getElementById('phpLiveFeeAmount');
       const discountNote = document.getElementById('liveDiscountNote');
@@ -389,6 +422,10 @@ require_once __DIR__ . '/includes/header.php';
         const checkedPets = Array.from(petChecks).filter(c => c.checked);
         const petCount = checkedPets.length;
         const pkgPrice = pkgSelect ? parseFloat(pkgSelect.selectedOptions[0]?.dataset.price || '0') : 0;
+        let addonsPerPet = 0;
+        addonChecks.forEach(a => {
+          if (a.checked) addonsPerPet += parseFloat(a.dataset.price || '0');
+        });
 
         let total = 0;
         checkedPets.forEach(petCb => {
@@ -400,7 +437,7 @@ require_once __DIR__ . '/includes/header.php';
               petSvcSum += parseFloat(svcCb.dataset.price || '0');
             }
           });
-          total += petExtra + pkgPrice + petSvcSum;
+          total += petExtra + addonsPerPet + pkgPrice + petSvcSum;
         });
 
         if (petCount >= 2 && total > 0) {
@@ -415,6 +452,7 @@ require_once __DIR__ . '/includes/header.php';
       petChecks.forEach(c => c.addEventListener('change', syncSpeciesAndTotal));
       if (pkgSelect) pkgSelect.addEventListener('change', syncSpeciesAndTotal);
       svcChecks.forEach(c => c.addEventListener('change', syncSpeciesAndTotal));
+      addonChecks.forEach(a => a.addEventListener('change', syncSpeciesAndTotal));
       syncSpeciesAndTotal();
 
       const form = document.getElementById('phpBookingForm');
