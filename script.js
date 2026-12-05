@@ -136,7 +136,7 @@ const groomingTiers = [
   },
   {
     id: "gold",
-    name: "Gold Royal Spa",
+    name: "Gold Royal",
     basePrice: 175,
     wash: "Micro-Bubble Ozone + Dead Sea Mineral Mud Bath",
     nails: "Luxury Claw Cure, Cuticle Oil & Shea Paw Mask",

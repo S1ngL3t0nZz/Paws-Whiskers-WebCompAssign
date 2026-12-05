@@ -88,11 +88,11 @@ if ($svcRes) {
 }
 
 $addonsCatalog = [
-    'Micro-Bubble Ozone Detox' => ['label' => '🫧 Micro-Bubble Ozone Detox', 'price' => 35.00],
-    'Ultrasonic Dental Scaling' => ['label' => '🦷 Ultrasonic Dental Scaling', 'price' => 45.00],
-    'Dead Sea Mineral Mud Mask' => ['label' => '🌿 Dead Sea Mineral Mud Mask', 'price' => 40.00],
-    'Organic Shea Paw Balm' => ['label' => '🐾 Organic Shea Paw Balm', 'price' => 20.00],
-    'Gentle Dematting Extension' => ['label' => '✂️ Gentle Dematting Extension', 'price' => 30.00],
+    'Micro-Bubble Ozone Detox' => ['label' => '🫧 Wash Treatments: Micro-Bubble Ozone Detox', 'price' => 35.00],
+    'Ultrasonic Dental Scaling' => ['label' => '🦷 Dental Care: Ultrasonic Dental Scaling', 'price' => 45.00],
+    'Dead Sea Mineral Mud Mask' => ['label' => '🌿 Wash Treatments: Dead Sea Mineral Mud Mask', 'price' => 40.00],
+    'Organic Shea Paw Balm' => ['label' => '🐾 Nail Clippings: Organic Shea Paw Balm', 'price' => 20.00],
+    'Gentle Dematting Extension' => ['label' => '✂️ Hair Trims: Gentle Dematting Extension', 'price' => 30.00],
 ];
 
 $groomers = [
