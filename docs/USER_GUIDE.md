@@ -1,4 +1,4 @@
-# Paws & Whiskers — Full-Stack Architecture & User Guide
+﻿# Paws & Whiskers â€” Full-Stack Architecture & User Guide
 
 **Course:** CSC1215 Web Computing (Methodist College Kuala Lumpur)  
 **Stack:** HTML5, CSS3, Vanilla JavaScript, PHP 8+ (XAMPP), MySQL (`paws_and_whiskers`)
@@ -45,16 +45,16 @@ flowchart LR
 ## 3. Visual Walkthrough (Annotated)
 
 ### Step 1: Public Storefront (`index.html`)
-![Public Storefront Highlighted](docs/screenshots/01-public-home.png)
+![Public Storefront Highlighted](screenshots/01-public-home.png)
 
 1. **Green Top Bar Auth Controls (`.promo-auth-links`)**: Displays **Login** / **Sign Up** for visitors, and automatically syncs via `api/session.php` to **My Dashboard | Logout** (or **Admin Dashboard | Logout**) once signed in.
 2. **Main Single-Line Navigation (`#navLinks`)**: Consistent across all public `.html` and `.php` pages.
-3. **Hero & Package CTAs**: Clicking **Book a Spa Session** or any **Book Flagship Spa** card routes through `booking.php`—if not logged in, `requireCustomer()` redirects to `login.php` and preserves your destination.
+3. **Hero & Package CTAs**: Clicking **Book a Spa Session** or any **Book Flagship Spa** card routes through `booking.php`â€”if not logged in, `requireCustomer()` redirects to `login.php` and preserves your destination.
 
 ---
 
 ### Step 2: Dynamic Services Directory (`services.php`)
-![Services Directory Highlighted](docs/screenshots/02-services-directory.png)
+![Services Directory Highlighted](screenshots/02-services-directory.png)
 
 1. **Instant JS Category Filter (`.filter-bar`)**: Filters MySQL-loaded services by **All Pets**, **Dog Services**, **Cat Services**, or **Rabbit Services** without reloading the page.
 2. **Database-Driven Service Cards (`#phpServicesGrid`)**: Renders active services from MySQL with species badges, RM pricing, and **Select Service** links (`booking.php?service_id=...`). When logged in as **Admin**, each card displays inline **Edit** and **Delete** controls plus an **+ Add New Service** bar.
@@ -62,7 +62,7 @@ flowchart LR
 ---
 
 ### Step 3: Packages & Combo Calculator (`packages.html`)
-![Packages Calculator Highlighted](docs/screenshots/03-packages-calculator.png)
+![Packages Calculator Highlighted](screenshots/03-packages-calculator.png)
 
 1. **Base Package Tier (`#calcPackage`)**: Choose `Bronze Essential` (`RM 75`), `Silver Deluxe` (`RM 125`), or `Gold Royal` (`RM 175`).
 2. **Customized Spa & Medical Add-Ons**: Aligned with the Comparison Table categories (`Wash Treatments`, `Dental Care`, `Nail Clippings`, `Hair Trims`). Selecting **Gold Royal** automatically disables add-ons since it is all-inclusive.
@@ -71,7 +71,7 @@ flowchart LR
 ---
 
 ### Step 4: Customer Dashboard (`dashboard.php`)
-![Customer Dashboard Highlighted](docs/screenshots/04-customer-dashboard.png)
+![Customer Dashboard Highlighted](screenshots/04-customer-dashboard.png)
 
 1. **Add New Pet Form**: Registers each pet with its own **Pet Weight / Size** (`Small`, `Medium`, `Large`, `Giant`) and **Coat Health Condition** (`Healthy`, `Mild Tangling`, `Severe Matting`, `Sensitive Skin`).
 2. **My Registered Pets Table**: Displays all saved pets with their Weight, Condition, and a **Remove** action.
@@ -80,9 +80,9 @@ flowchart LR
 ---
 
 ### Step 5: Multi-Pet & Species-Locked Booking (`booking.php`)
-![Booking Flow Highlighted](docs/screenshots/05-booking-flow.png)
+![Booking Flow Highlighted](screenshots/05-booking-flow.png)
 
-1. **Multi-Pet Selection**: Check one or more registered pets—each pet automatically carries its saved Weight & Coat surcharge, and selecting 2+ pets applies an automatic **10% Multi-Pet Discount**.
+1. **Multi-Pet Selection**: Check one or more registered petsâ€”each pet automatically carries its saved Weight & Coat surcharge, and selecting 2+ pets applies an automatic **10% Multi-Pet Discount**.
 2. **Base Grooming Package**: Pick `Bronze Essential`, `Silver Deluxe`, `Gold Royal`, or `-- None (Specialized Services Only) --`.
 3. **Species-Locked Specialized Services**: Automatically locks to the species of your checked pet(s) (e.g., checking only Dogs shows only Dog services; checking Dogs + Cats requires at least one service per species when no base package is chosen).
 4. **Customized Spa & Medical Add-Ons**: Optional per-pet add-ons (automatically hidden/included when **Gold Royal** is selected).
@@ -90,12 +90,12 @@ flowchart LR
 ---
 
 ### Step 6: Admin Control Panel (`admin.php`)
-![Admin Portal Highlighted](docs/screenshots/06-admin-portal.png)
+![Admin Portal Highlighted](screenshots/06-admin-portal.png)
 
 1. **Fixed Admin Sidebar (`.sidebar-nav`)**: Switches cleanly between **Bookings Overview** (`?tab=bookings`), **Services Directory** (`?tab=services`), **Customers & Pets** (`?tab=customers`), and **Public Website** (`index.html`).
 2. **Live KPI Summary Cards (`.stats-grid`)**: Real-time counts for Total Bookings, Pending Approval, Confirmed, Completed, and Active Revenue (RM).
 3. **Status Filter Tabs (`.filter-tabs`)**: Instant client-side filtering by booking status.
-4. **Inline Status Update (`.action-form`)**: Updates any appointment's `BookingStatus` in MySQL (`Pending` → `Confirmed` / `Completed` / `Cancelled`).
+4. **Inline Status Update (`.action-form`)**: Updates any appointment's `BookingStatus` in MySQL (`Pending` â†’ `Confirmed` / `Completed` / `Cancelled`).
 
 ---
 
@@ -105,3 +105,4 @@ flowchart LR
 2. Import `database.sql` into `http://localhost/phpmyadmin`.
 3. Open `http://localhost/paws-and-whiskers/index.html`.
 4. **Default Admin Login**: `admin@pawsandwhiskers.com` / `Admin123!`
+
