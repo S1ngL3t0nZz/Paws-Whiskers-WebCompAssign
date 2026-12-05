@@ -58,16 +58,29 @@ function getServiceCategory(string $name): string
     return 'Dog';
 }
 
+$packages = [];
+$packagesById = [];
 $services = [];
 $servicesById = [];
+$preselectedPackageId = 0;
+
 $svcRes = $conn->query('SELECT ServiceID, ServiceName, ServiceTier, BasePrice FROM services WHERE ActiveStatus = 1 ORDER BY ServiceID ASC');
 if ($svcRes) {
     while ($row = $svcRes->fetch_assoc()) {
-        $row['Category'] = getServiceCategory($row['ServiceName']);
-        $services[] = $row;
-        $servicesById[(int)$row['ServiceID']] = $row;
-        if ($preselectedServiceId === 0 && $calcPkg !== '' && stripos($row['ServiceName'], $calcPkg) !== false) {
-            $preselectedServiceId = (int)$row['ServiceID'];
+        $sId = (int)$row['ServiceID'];
+        if (stripos($row['ServiceName'], 'Package') !== false) {
+            $packages[] = $row;
+            $packagesById[$sId] = $row;
+            if ($calcPkg !== '' && (stripos($calcPkg, $row['ServiceTier']) !== false || stripos($row['ServiceName'], $calcPkg) !== false)) {
+                $preselectedPackageId = $sId;
+            }
+        } else {
+            $row['Category'] = getServiceCategory($row['ServiceName']);
+            $services[] = $row;
+            $servicesById[$sId] = $row;
+            if ($preselectedServiceId === 0 && $calcPkg !== '' && stripos($row['ServiceName'], $calcPkg) !== false) {
+                $preselectedServiceId = $sId;
+            }
         }
     }
 }
@@ -89,26 +102,29 @@ $timeSlots = [
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $selectedPetIds = array_map('intval', $_POST['pet_ids'] ?? []);
+    $selectedPackageId = (int)($_POST['package_id'] ?? 0);
     $selectedServiceIds = array_map('intval', $_POST['service_ids'] ?? []);
     $groomer = trim($_POST['groomer'] ?? '');
     $bookingDate = trim($_POST['booking_date'] ?? '');
     $bookingTime = trim($_POST['booking_time'] ?? '');
 
     $validPetIds = array_values(array_unique(array_filter($selectedPetIds, fn($id) => isset($petsById[$id]))));
+    $hasPackage = $selectedPackageId > 0 && isset($packagesById[$selectedPackageId]);
     $validServiceIds = array_values(array_unique(array_filter($selectedServiceIds, fn($id) => isset($servicesById[$id]))));
 
     if (empty($validPetIds)) {
         $errors[] = 'Please select at least one registered pet.';
     }
-    if (empty($validServiceIds)) {
-        $errors[] = 'Please select at least one grooming service.';
+    if (!$hasPackage && empty($validServiceIds)) {
+        $errors[] = 'Please choose a Base Grooming Package (Bronze/Silver/Gold) or at least one Specialized Service.';
     }
-    if (!empty($validPetIds) && !empty($validServiceIds)) {
+    // If no base package is selected, every selected pet species must have a matching specialized service
+    if (!$hasPackage && !empty($validPetIds) && !empty($validServiceIds)) {
         $selectedSpecies = array_unique(array_map(fn($id) => $petsById[$id]['AnimalType'], $validPetIds));
         $serviceSpecies = array_unique(array_map(fn($id) => $servicesById[$id]['Category'], $validServiceIds));
         foreach ($selectedSpecies as $sp) {
             if (!in_array($sp, $serviceSpecies, true)) {
-                $errors[] = "You selected a {$sp}, so please choose at least one {$sp} service.";
+                $errors[] = "You selected a {$sp} without a Base Package, so please choose at least one {$sp} service.";
             }
         }
     }
@@ -136,15 +152,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $extraForThisPet = (float)$petsById[$pId]['PetExtra'];
             $matchingServices = array_values(array_filter($validServiceIds, fn($sId) => $servicesById[$sId]['Category'] === $petType));
 
-            foreach ($matchingServices as $idx => $sId) {
-                $base = (float)$servicesById[$sId]['BasePrice'];
-                // Apply this pet's own weight + coat condition surcharge once per pet
-                $rowSubtotal = $base + ($idx === 0 ? $extraForThisPet : 0.0);
-                $rowPrice = round($rowSubtotal * $discountMultiplier, 2);
+            $surchargeApplied = false;
 
+            if ($hasPackage) {
+                $pkgBase = (float)$packagesById[$selectedPackageId]['BasePrice'];
+                $rowSubtotal = $pkgBase + $extraForThisPet;
+                $rowPrice = round($rowSubtotal * $discountMultiplier, 2);
+                $stmt->bind_param('iisssds', $pId, $selectedPackageId, $groomer, $bookingDate, $bookingTime, $rowPrice, $status);
+                if ($stmt->execute()) {
+                    $createdCount++;
+                    $surchargeApplied = true;
+                }
+            }
+
+            foreach ($matchingServices as $sId) {
+                $base = (float)$servicesById[$sId]['BasePrice'];
+                $rowSubtotal = $base + (!$surchargeApplied ? $extraForThisPet : 0.0);
+                $rowPrice = round($rowSubtotal * $discountMultiplier, 2);
                 $stmt->bind_param('iisssds', $pId, $sId, $groomer, $bookingDate, $bookingTime, $rowPrice, $status);
                 if ($stmt->execute()) {
                     $createdCount++;
+                    $surchargeApplied = true;
                 }
             }
         }
@@ -160,14 +188,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $pageTitle = 'Book an Appointment';
 $activePage = 'booking';
-$promoTip = '📅 Each pet uses its own saved Weight & Coat Condition—select your pet(s) and add grooming services below!';
+$promoTip = '📅 Pick a Bronze/Silver/Gold Package and/or Specialized Services—2+ pets get 10% off!';
 require_once __DIR__ . '/includes/header.php';
 ?>
 
   <section class="page-banner">
     <div class="container">
       <h1 class="text-drop-shadow">Book Your Pet's <span class="text-glow-neon" style="color:var(--accent-light);">Spa Appointment</span></h1>
-      <p>Select your registered pet(s)—each pet's weight &amp; coat fee is calculated automatically—then add grooming services.</p>
+      <p>Choose your pet(s), pick a Bronze/Silver/Gold package, and add any specialized treatments.</p>
     </div>
   </section>
 
@@ -219,9 +247,9 @@ require_once __DIR__ . '/includes/header.php';
         <?php else: ?>
           <form method="POST" action="booking.php<?= $_SERVER['QUERY_STRING'] ? '?' . htmlspecialchars($_SERVER['QUERY_STRING']) : '' ?>" id="phpBookingForm">
             <div class="form-grid">
-              <!-- 1. Multi-Pet Checkboxes (with individual Weight & Coat Condition already baked in) -->
+              <!-- 1. Multi-Pet Checkboxes -->
               <div class="form-group full">
-                <label>1. Select Registered Pet(s) * <small style="color:var(--text-muted); font-weight:500;">(Each pet carries its own Weight &amp; Coat fee; 2+ pets get 10% off)</small></label>
+                <label>1. Select Registered Pet(s) * <small style="color:var(--text-muted); font-weight:500;">(Each pet carries its saved Weight &amp; Coat fee; 2+ pets get 10% off)</small></label>
                 <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr)); gap:0.65rem; margin-top:0.35rem;">
                   <?php foreach ($pets as $idx => $pet): ?>
                     <label style="display:flex; align-items:flex-start; gap:0.55rem; padding:0.7rem 0.85rem; border:1px solid var(--border); border-radius:8px; background:#fff; cursor:pointer;">
@@ -245,9 +273,24 @@ require_once __DIR__ . '/includes/header.php';
                 </div>
               </div>
 
-              <!-- 2. Multi-Service Checkboxes (species-locked) -->
+              <!-- 2. Base Grooming Package (Bronze / Silver / Gold) -->
               <div class="form-group full">
-                <label>2. Add Grooming Service(s) * <small id="speciesFilterHint" style="color:var(--text-muted); font-weight:500;">(Filtered by your selected pet species)</small></label>
+                <label for="package_id">2. Choose Base Grooming Package (Bronze / Silver / Gold)</label>
+                <select id="package_id" name="package_id" class="form-control">
+                  <option value="0" data-price="0">-- None (Specialized Services Only) --</option>
+                  <?php foreach ($packages as $pkg): ?>
+                    <option value="<?= (int)$pkg['ServiceID'] ?>"
+                            data-price="<?= htmlspecialchars($pkg['BasePrice']) ?>"
+                            <?= $preselectedPackageId === (int)$pkg['ServiceID'] ? 'selected' : '' ?>>
+                      <?= htmlspecialchars($pkg['ServiceName']) ?> (<?= htmlspecialchars($pkg['ServiceTier']) ?>) — RM <?= number_format((float)$pkg['BasePrice'], 2) ?>
+                    </option>
+                  <?php endforeach; ?>
+                </select>
+              </div>
+
+              <!-- 3. Specialized Services (species-locked) -->
+              <div class="form-group full">
+                <label>3. Add Specialized Service(s) <small id="speciesFilterHint" style="color:var(--text-muted); font-weight:500;">(Filtered by your selected pet species)</small></label>
                 <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(250px, 1fr)); gap:0.65rem; margin-top:0.35rem;" id="serviceListGrid">
                   <?php foreach ($services as $svc): ?>
                     <?php $isChecked = ($preselectedServiceId === (int)$svc['ServiceID']); ?>
@@ -262,9 +305,9 @@ require_once __DIR__ . '/includes/header.php';
                 </div>
               </div>
 
-              <!-- 3. Groomer -->
+              <!-- 4. Groomer -->
               <div class="form-group full">
-                <label for="groomer">3. Preferred Certified Groomer *</label>
+                <label for="groomer">4. Preferred Certified Groomer *</label>
                 <select id="groomer" name="groomer" class="form-control" required>
                   <?php foreach ($groomers as $g): ?>
                     <option value="<?= htmlspecialchars($g) ?>" <?= ($calcGroomer !== '' && stripos($g, $calcGroomer) !== false) ? 'selected' : '' ?>>
@@ -274,14 +317,14 @@ require_once __DIR__ . '/includes/header.php';
                 </select>
               </div>
 
-              <!-- 4. Date & Time Slot -->
+              <!-- 5. Date & Time Slot -->
               <div class="form-group">
-                <label for="booking_date">4. Appointment Date *</label>
+                <label for="booking_date">5. Appointment Date *</label>
                 <input type="date" id="booking_date" name="booking_date" class="form-control" min="<?= date('Y-m-d') ?>" required />
               </div>
 
               <div class="form-group">
-                <label for="booking_time">5. Preferred Time Slot *</label>
+                <label for="booking_time">6. Preferred Time Slot *</label>
                 <select id="booking_time" name="booking_time" class="form-control" required>
                   <?php foreach ($timeSlots as $val => $label): ?>
                     <option value="<?= htmlspecialchars($val) ?>"><?= htmlspecialchars($label) ?></option>
@@ -309,6 +352,7 @@ require_once __DIR__ . '/includes/header.php';
   <script>
     (function () {
       const petChecks = document.querySelectorAll('.pet-checkbox');
+      const pkgSelect = document.getElementById('package_id');
       const svcItems = document.querySelectorAll('.service-item');
       const svcChecks = document.querySelectorAll('.service-checkbox');
       const speciesHint = document.getElementById('speciesFilterHint');
@@ -338,12 +382,13 @@ require_once __DIR__ . '/includes/header.php';
           if (selectedSpecies.size === 0) {
             speciesHint.textContent = '(Select at least one pet above to see matching services)';
           } else {
-            speciesHint.textContent = '(Showing ' + Array.from(selectedSpecies).join(' & ') + ' services — choose at least one per species)';
+            speciesHint.textContent = '(Showing ' + Array.from(selectedSpecies).join(' & ') + ' services)';
           }
         }
 
         const checkedPets = Array.from(petChecks).filter(c => c.checked);
         const petCount = checkedPets.length;
+        const pkgPrice = pkgSelect ? parseFloat(pkgSelect.selectedOptions[0]?.dataset.price || '0') : 0;
 
         let total = 0;
         checkedPets.forEach(petCb => {
@@ -355,8 +400,7 @@ require_once __DIR__ . '/includes/header.php';
               petSvcSum += parseFloat(svcCb.dataset.price || '0');
             }
           });
-          // Each pet already carries its own Weight + Coat fee; add selected grooming services
-          total += petExtra + petSvcSum;
+          total += petExtra + pkgPrice + petSvcSum;
         });
 
         if (petCount >= 2 && total > 0) {
@@ -369,6 +413,7 @@ require_once __DIR__ . '/includes/header.php';
       }
 
       petChecks.forEach(c => c.addEventListener('change', syncSpeciesAndTotal));
+      if (pkgSelect) pkgSelect.addEventListener('change', syncSpeciesAndTotal);
       svcChecks.forEach(c => c.addEventListener('change', syncSpeciesAndTotal));
       syncSpeciesAndTotal();
 
@@ -381,12 +426,21 @@ require_once __DIR__ . '/includes/header.php';
             alert('Please select at least one pet.');
             return;
           }
-          for (const sp of selectedSpecies) {
-            const hasSvc = Array.from(svcChecks).some(c => c.checked && c.dataset.category === sp);
-            if (!hasSvc) {
-              e.preventDefault();
-              alert(`You selected a ${sp}, so please choose at least one ${sp} service.`);
-              return;
+          const hasPkg = pkgSelect && parseInt(pkgSelect.value, 10) > 0;
+          const anySvc = Array.from(svcChecks).some(c => c.checked);
+          if (!hasPkg && !anySvc) {
+            e.preventDefault();
+            alert('Please choose a Base Grooming Package (Bronze/Silver/Gold) or at least one Specialized Service.');
+            return;
+          }
+          if (!hasPkg) {
+            for (const sp of selectedSpecies) {
+              const hasSvc = Array.from(svcChecks).some(c => c.checked && c.dataset.category === sp);
+              if (!hasSvc) {
+                e.preventDefault();
+                alert(`You selected a ${sp} without a Base Package, so please choose at least one ${sp} service.`);
+                return;
+              }
             }
           }
           const dateVal = document.getElementById('booking_date').value;
